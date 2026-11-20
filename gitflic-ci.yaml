@@ -1,0 +1,19 @@
+stages:
+  - build
+
+build-job:
+  stage: build
+  tags:
+    - barkov
+  script:
+    - echo "Начинаю чистую сборку, тесты и упаковку..."
+    - ./mvnw clean verify
+  artifacts:
+    when: always
+    expire_in: never
+    paths:
+      - target/*.jar
+      - target/surefire-reports/
+    reports:
+      junit:
+        - target/surefire-reports/TEST-*.xml
