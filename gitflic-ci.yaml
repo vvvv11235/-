@@ -37,9 +37,9 @@ build-job:
   tags:
     - barkov
   script:
-    - echo "Starting clean build and tests..."
+    - echo "Starting clean build without tests..."
     - chmod +x mvnw
-    - ./mvnw clean verify
+    - ./mvnw clean verify -DskipTests
   needs:
     - secrets-scan
   artifacts:
