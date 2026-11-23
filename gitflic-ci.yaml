@@ -12,7 +12,6 @@ test-agent:
   script:
     - echo "Агент работает!"
     - date
-    - ls -la
 
 variables:
   GIT_DEPTH: 0
@@ -20,6 +19,8 @@ variables:
   SEMGREP_VERSION: "1.67.0"
 
 # --- ПОИСК СЕКРЕТОВ (Gitleaks) ---
+# ВНИМАНИЕ: Если Docker выключен, эта задача упадет. 
+# Но мы оставляем её, так как по заданию она нужна.
 secrets-scan:
   stage: secrets
   tags:
@@ -32,14 +33,15 @@ secrets-scan:
     - gitleaks detect --source . --verbose --redact --exit-code 1
   allow_failure: false
 
-# --- ПРОСТАЯ ПРОВЕРКА СБОРКИ (без Maven) ---
+# --- СБОРКА И ТЕСТЫ (Maven) ---
 build-job:
   stage: build
   tags:
     - barkov
   script:
-    - echo "ТЕСТ агента прошел успешно!"  # Убрали двоеточие
-    - ls -la
+    - echo "Starting build..."
+    # Пытаемся запустить mvnw.cmd (для Windows) или mvnw (для Linux)
+    - cmd /c "mvnw.cmd clean verify" || ./mvnw clean verify
   needs:
     - secrets-scan
   artifacts:
@@ -48,9 +50,6 @@ build-job:
     paths:
       - target/*.jar
       - target/surefire-reports/
-    reports:
-      junit:
-        - target/surefire-reports/TEST-*.xml
 
 # --- СТАТИЧЕСКИЙ АНАЛИЗ (Semgrep SAST) ---
 sast-scan:
@@ -63,7 +62,6 @@ sast-scan:
   script:
     - echo "Running SAST (Semgrep) on source code..."
     - semgrep scan --config "p/java" --config "p/owasp-top-ten" --error --json --output=semgrep-report.json .
-    - cat semgrep-report.json
   needs:
     - build-job
   artifacts:
