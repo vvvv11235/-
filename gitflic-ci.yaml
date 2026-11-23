@@ -30,20 +30,28 @@ secrets-scan:
     - gitleaks detect --source . --verbose --redact --exit-code 1
   allow_failure: false
 
-# --- СБОРКА И ТЕСТЫ (Maven) ---
+# --- СБОРКА И ТЕСТЫ (Maven Wrapper) ---
 build-job:
   stage: build
   tags:
     - barkov
   script:
-    - echo "Starting build..."
-    - mvn clean verify
+    - echo "Starting build with Maven Wrapper..."
+    - chmod +x mvnw || true  # Даем права на выполнение (если Linux)
+    - ./mvnw clean verify    # Используем локальный Maven Wrapper
   needs:
     - secrets-scan
-  allow_failure: false
+  artifacts:
+    when: always
+    expire_in: never
+    paths:
+      - target/*.jar
+      - target/surefire-reports/
+    reports:
+      junit:
+        - target/surefire-reports/TEST-*.xml
 
 # --- СТАТИЧЕСКИЙ АНАЛИЗ (Semgrep SAST) ---
-# Шаг 3: Semgrep запускается после build, фиксируем версию и правила
 sast-scan:
   stage: sast
   tags:
@@ -53,7 +61,6 @@ sast-scan:
     entrypoint: [""]
   script:
     - echo "Running SAST (Semgrep) on source code..."
-    # Флаг --error блокирует сборку при находках High/Critical (порог блокировки)
     - semgrep scan --config "p/java" --config "p/owasp-top-ten" --error --json --output=semgrep-report.json .
     - cat semgrep-report.json
   needs:
