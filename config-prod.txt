@@ -1,1 +1,1 @@
-aws_access_key_id = AKIAZZZZZZZZZZZZZZZZ 
+aws_access_key_id = AKIAQWERTYUIOPASDFGH 
