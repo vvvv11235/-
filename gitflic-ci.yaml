@@ -1,7 +1,17 @@
 stages:
+  - test-agent   # <-- новая стадия
   - secrets
   - build
   - sast
+
+test-agent:
+  stage: test-agent
+  tags:
+    - barkov
+  script:
+    - echo "Агент работает!"
+    - date
+    - ls -la
 
 variables:
   GIT_DEPTH: 0
