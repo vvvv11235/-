@@ -38,8 +38,8 @@ build-job:
   tags:
     - barkov
   script:
-    - echo "ТЕСТ: Задача build-job запустилась!"
-    - ls -la  # посмотрим, какие файлы видит агент
+    - echo "ТЕСТ агента прошел успешно!"  # Убрали двоеточие
+    - ls -la
   needs:
     - secrets-scan
   artifacts:
