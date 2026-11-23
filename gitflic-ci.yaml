@@ -1,9 +1,10 @@
 stages:
-  - test-agent   # <-- новая стадия
+  - test-agent
   - secrets
   - build
   - sast
 
+# --- ПРОВЕРКА АГЕНТА ---
 test-agent:
   stage: test-agent
   tags:
@@ -37,9 +38,10 @@ build-job:
   tags:
     - barkov
   script:
-    - echo "Starting clean build without tests..."
-    - chmod +x mvnw
-    - ./mvnw clean verify -DskipTests
+    - echo "Starting build and tests..."
+    - ls -la  # Покажет файлы, чтобы убедиться, что mvnw на месте
+    - chmod +x mvnw || true  # Даем права на выполнение, если Linux
+    - ./mvnw clean verify    # ВАЖНО: Без флага -DskipTests!
   needs:
     - secrets-scan
   artifacts:
