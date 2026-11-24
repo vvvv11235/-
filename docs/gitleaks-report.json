@@ -1,0 +1,22 @@
+[
+ {
+  "RuleID": "aws-access-token",
+  "Description": "Identified a pattern that may indicate AWS credentials, risking unauthorized cloud resource access and data breaches on AWS platforms.",
+  "StartLine": 1,
+  "EndLine": 1,
+  "StartColumn": 21,
+  "EndColumn": 40,
+  "Match": "REDACTED",
+  "Secret": "REDACTED",
+  "File": "config-prod.txt",
+  "SymlinkFile": "",
+  "Commit": "4aebf384a4167fc0b912b28b66dd7f371b670f90",
+  "Entropy": 3.9841838,
+  "Author": "Виктория Климова",
+  "Email": "v.d.klimova@edu.mtuci.ru",
+  "Date": "2026-11-23T17:31:32Z",
+  "Message": "Добавлен тестовый секрет для проверки Gitleaks",
+  "Tags": [],
+  "Fingerprint": "4aebf384a4167fc0b912b28b66dd7f371b670f90:config-prod.txt:aws-access-token:1"
+ }
+]
