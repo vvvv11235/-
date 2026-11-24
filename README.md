@@ -62,3 +62,39 @@ H2 Console: http://localhost:8080/h2-console (JDBC URL: `jdbc:h2:mem:courseapp`)
 Actuator: http://localhost:8080/actuator
 
 Демо-аккаунты: `teacher/password` (TEACHER), `student/password` (STUDENT)
+
+
+---
+
+## Лабораторная работа №2: Поиск секретов и статический анализ (SAST)
+
+- **Автор:** Виктория Климова
+- **Группа:** [Впишите вашу группу, например: БИН-21-1]
+- **Ветка:** `practice/02-code-security`
+
+### Выполненные проверки (локально)
+В связи с технической ошибкой агента CI/CD (ошибка Jackson ObjectMapper) запуск конвейера на сервере невозможен. Все проверки выполнены локально, отчеты приложены в папке `docs/`:
+
+1. **Поиск секретов (Gitleaks v8.21.2)**
+   - Отчет: `docs/gitleaks-report.json`
+   - Найден 1 потенциальный секрет (скрыт в отчете). Анализ в `docs/security-findings.md`.
+
+2. **Статический анализ (Semgrep v1.67.0)**
+   - Использованы правила: `p/java`, `p/owasp-top-ten`.
+   - Отчет до исправления (с дефектом): `docs/semgrep-report-defect.json` (найдено 2 уязвимости).
+   - Отчет после исправления: `docs/semgrep-report.json` (SQL-инъекция устранена, осталась 1 уязвимость Actuator).
+
+3. **Исправление уязвимости (SQL-инъекция)**
+   - Файл: `src/main/java/ru/mtuci/coursemanagement/service/CourseService.java`
+   - Исправлено в коммите с сообщением: «Исправлена SQL-инъекция в CourseService: параметризованный запрос».
+   - Регрессионное тестирование: подтверждено повторным запуском Semgrep (отчет `semgrep-report.json`).
+
+4. **Конфигурация CI/CD**
+   - Файл: `gitflic-ci.yaml` (содержит этапы `secrets`, `build`, `sast`).
+   - Из-за сбоя инфраструктуры не выполнена на агенте `barkov`.
+
+### Версии инструментов
+- JDK: 17
+- Maven: 3.9+ (через Maven Wrapper `./mvnw`)
+- Gitleaks: v8.21.2
+- Semgrep: 1.67.0
