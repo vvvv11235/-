@@ -1,23 +1,12 @@
 stages:
-  - test-agent
   - secrets
   - build
   - sast
 
-# --- ПРОВЕРКА АГЕНТА ---
-test-agent:
-  stage: test-agent
-  tags:
-    - barkov
-  script:
-    - echo "Агент работает!"
-
 variables:
   GIT_DEPTH: 0
-  GITLEAKS_VERSION: "8.21.2"
-  SEMGREP_VERSION: "1.67.0"
 
-# --- ПОИСК СЕКРЕТОВ (Gitleaks) ---
+#ПОИСК СЕКРЕТОВ (Gitleaks)
 secrets-scan:
   stage: secrets
   tags:
@@ -36,9 +25,9 @@ build-job:
   tags:
     - barkov
   script:
-    - echo "Starting build with Maven Wrapper..."
-    - chmod +x mvnw || true  # Даем права на выполнение (если Linux)
-    - ./mvnw clean verify    # Используем локальный Maven Wrapper
+    - echo "Starting build..."
+    - chmod +x mvnw || true
+    - ./mvnw clean verify
   needs:
     - secrets-scan
   artifacts:
@@ -47,11 +36,8 @@ build-job:
     paths:
       - target/*.jar
       - target/surefire-reports/
-    reports:
-      junit:
-        - target/surefire-reports/TEST-*.xml
 
-# --- СТАТИЧЕСКИЙ АНАЛИЗ (Semgrep SAST) ---
+#СТАТИЧЕСКИЙ АНАЛИЗ (Semgrep)
 sast-scan:
   stage: sast
   tags:
@@ -60,9 +46,8 @@ sast-scan:
     name: returntocorp/semgrep:1.67.0
     entrypoint: [""]
   script:
-    - echo "Running SAST (Semgrep) on source code..."
+    - echo "Running SAST (Semgrep)..."
     - semgrep scan --config "p/java" --config "p/owasp-top-ten" --error --json --output=semgrep-report.json .
-    - cat semgrep-report.json
   needs:
     - build-job
   artifacts:
