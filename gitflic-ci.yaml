@@ -18,7 +18,7 @@ gitleaks_scan:
     name: zricethezav/gitleaks:v8.24.2
     entrypoint: [""]
   tags:
-    - klimova
+    - barkov
   scripts:
     - mkdir -p security-reports
     - echo "NOT_COMPLETED" > security-reports/status.txt
@@ -56,7 +56,7 @@ gitleaks_gate:
     name: python:3.13-alpine
     entrypoint: [""]
   tags:
-    - klimova
+    - barkov
   scripts:
     - |
       python3 - <<'PYTHON'
@@ -80,7 +80,7 @@ build:
   stage: build
   image: eclipse-temurin:21-jdk
   tags:
-    - klimova
+    - barkov
   cache:
     key: maven-repo-cache
     paths:
@@ -113,7 +113,7 @@ semgrep_scan:
     name: semgrep/semgrep:1.120.0
     entrypoint: [""]
   tags:
-    - klimova
+    - barkov
   scripts:
     - mkdir -p sast-reports
     - semgrep --version
@@ -147,7 +147,7 @@ semgrep_gate:
     name: python:3.13-alpine
     entrypoint: [""]
   tags:
-    - klimova
+    - barkov
   scripts:
     - |
       python3 - <<'PYTHON'
@@ -168,7 +168,7 @@ dependency_check:
   stage: sca
   image: eclipse-temurin:21-jdk
   tags:
-    - klimova
+    - barkov
   cache:
     key: dependency-check-cache
     paths:
@@ -209,7 +209,7 @@ sbom_generate:
   stage: sbom
   image: eclipse-temurin:21-jdk
   tags:
-    - klimova
+    - barkov
   cache:
     key: maven-repo-cache
     paths:
@@ -239,7 +239,7 @@ sbom_validate:
     name: python:3.13-alpine
     entrypoint: [""]
   tags:
-    - klimova
+    - barkov
   scripts:
     - |
       python3 - <<'PYTHON'
@@ -295,7 +295,7 @@ sbom_schema_validate:
     name: python:3.13-alpine
     entrypoint: [""]
   tags:
-    - klimova
+    - barkov
   scripts:
     - python3 -m pip install --no-cache-dir "jsonschema==4.25.1"
     - mkdir -p target/cyclonedx-schema
@@ -344,7 +344,7 @@ dependency_check_gate:
     name: python:3.13-alpine
     entrypoint: [""]
   tags:
-    - klimova
+    - barkov
   scripts:
     - |
       python3 - <<'PYTHON'
