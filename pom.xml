@@ -5,7 +5,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.4</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -17,6 +17,9 @@
 
     <properties>
         <java.version>21</java.version>
+        <!-- Версии плагинов SCA/SBOM (синхронизированы с gitflic-ci.yaml) -->
+        <dependency-check.version>12.1.1</dependency-check.version>
+        <cyclonedx.version>2.9.1</cyclonedx.version>
     </properties>
 
     <dependencies>
@@ -47,9 +50,9 @@
         </dependency>
 
         <dependency>
-            <groupId>dom4j</groupId>
+            <groupId>org.dom4j</groupId>
             <artifactId>dom4j</artifactId>
-            <version>1.6.1</version>
+            <version>2.1.4</version>
         </dependency>
 
         <dependency>
@@ -101,7 +104,7 @@
             <plugin>
                 <groupId>org.cyclonedx</groupId>
                 <artifactId>cyclonedx-maven-plugin</artifactId>
-                <version>2.9.1</version>
+                <version>${cyclonedx.version}</version>
                 <configuration>
                     <projectType>application</projectType>
                     <outputFormat>json</outputFormat>
@@ -124,7 +127,7 @@
             <plugin>
                 <groupId>org.owasp</groupId>
                 <artifactId>dependency-check-maven</artifactId>
-                <version>12.1.1</version>
+                <version>${dependency-check.version}</version>
                 <configuration>
                     <formats>
                         <format>HTML</format>
@@ -136,6 +139,11 @@
                     <nvdValidForHours>24</nvdValidForHours>
                     <failBuildOnCVSS>7</failBuildOnCVSS>
                     <nvdApiKeyEnvironmentVariable>NVD_API_KEY</nvdApiKeyEnvironmentVariable>
+                    <analyzers>
+                        <analyzer>NVD</analyzer>
+                        <analyzer>Central</analyzer>
+                        <analyzer>RetireJS</analyzer>
+                    </analyzers>
                     <skipTestScope>false</skipTestScope>
                     <skipProvidedScope>false</skipProvidedScope>
                     <skipRuntimeScope>false</skipRuntimeScope>

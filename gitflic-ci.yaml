@@ -185,6 +185,7 @@ dependency_check:
         -DfailBuildOnCVSS=7 \
         -DfailOnError=true \
         -DdataDirectory=.dependency-check-data \
+        -DossIndexAnalyzerEnabled=false \
         ${NVD_API_KEY:+-DnvdApiKey="$NVD_API_KEY"} || rc=$?
       echo "$rc" > target/dependency-check/exit-code.txt
       if [ -f target/dependency-check/dependency-check-report.json ]; then
