@@ -1,0 +1,182 @@
+section_start:1797699305:prepare-executor[0K[94mПодготовка Docker-агента[0m
+
+[2026-12-19 16:55:05.003] [RUNNER] [[96mINFO[0m] [Используется Docker-агент с образом python:3.13-alpine]
+[2026-12-19 16:55:05.004] [RUNNER] [[96mINFO[0m] [Подготовка образа python:3.13-alpine]
+[2026-12-19 16:55:05.090] [RUNNER] [[96mINFO[0m] [Используется образ python:3.13-alpine]
+[2026-12-19 16:55:05.521] [RUNNER] [[96mINFO[0m] [Завершение подготовки Docker-агента]
+section_end:1797699305:prepare-executor[0K
+
+section_start:1797699306:clone-repository[0K[94mКлонирование репозитория[0m
+
+[2026-12-19 16:55:06.186] [RUNNER] [[96mINFO[0m] [Создаю директорию для шаблона репозитория]
+[2026-12-19 16:55:06.276] [RUNNER] [[96mINFO[0m] [Конфигурирую репозиторий]
+Initialized empty Git repository in /builds/v-d-klimova-edu-mtuci-ru/rbpo-practice-01/.git/
+[2026-12-19 16:55:06.555] [RUNNER] [[96mINFO[0m] [Конфигурирую remote репозитория]
+[2026-12-19 16:55:06.646] [RUNNER] [[96mINFO[0m] [Делаю fetch]
+[2026-12-19 16:55:07.022] [RUNNER] [[96mINFO[0m] [Переключаюсь в коммит f1a57dcc4b821d7ff0becdce7a26f26e7bfa8255]
+[2026-12-19 16:55:07.130] [RUNNER] [[96mINFO[0m] [Завершение клонирования репозитория]
+section_end:1797699307:clone-repository[0K
+
+section_start:1797699307:download-artifact[0K[94mЗагрузка артефактов[0m
+
+[2026-12-19 16:55:07.131] [RUNNER] [[96mINFO[0m] [Начинаю загрузку артефактов]
+[RUNNER] [RUNNER HELPER] allowedArtifactsUrl: https://gitflic.mtuci.ru/coordinator/job/53acb410-e9a1-433c-b08f-925e5a3de3c7/allow-artifact
+[RUNNER] [RUNNER HELPER] Downloading artifact: artifact.tar.gz
+[RUNNER] [RUNNER HELPER] Artifact downloaded
+[RUNNER] [RUNNER HELPER] Unpacking to: /builds/v-d-klimova-edu-mtuci-ru/rbpo-practice-01
+[RUNNER] [RUNNER HELPER] Unpacking finished
+[RUNNER] [RUNNER HELPER] Downloading artifact: artifact.tar.gz
+[RUNNER] [RUNNER HELPER] Artifact downloaded
+[RUNNER] [RUNNER HELPER] Unpacking to: /builds/v-d-klimova-edu-mtuci-ru/rbpo-practice-01
+[RUNNER] [RUNNER HELPER] Unpacking finished
+[RUNNER] [RUNNER HELPER] Downloaded artifacts count 2.
+[2026-12-19 16:55:11.409] [RUNNER] [[96mINFO[0m] [Загрузка артефактов закончена]
+section_end:1797699311:download-artifact[0K
+
+section_start:1797699311:prepare-cache[0K[94mПодготовка кеша[0m
+
+[2026-12-19 16:55:11.409] [RUNNER] [[96mINFO[0m] [Кеш не сконфигурирован]
+section_end:1797699311:prepare-cache[0K
+
+section_start:1797699311:script-0[0K[94mВыполнение скрипта 'python3 - <<'PYTHON'
+import hashlib, json, os, sys
+from pathlib import Path
+root = Path("target/sbom")
+bom = root / "bom.json"
+tree = Path("target/dependency-tree.txt")
+try:
+    data = json.loads(bom.read_text(encoding="utf-8"))
+    if data.get("bomFormat") != "CycloneDX":
+        raise ValueError("Not a CycloneDX SBOM")
+    if data.get("specVersion") != "1.6":
+        raise ValueError("Unexpected CycloneDX schema version")
+    components = data.get("components", [])
+    if len(components) < 3:
+        raise ValueError("Less than 3 components in SBOM")
+    if not tree.exists():
+        raise ValueError("Maven dependency tree missing")
+    print("SBOM format:", data.get("bomFormat"))
+    print("SBOM spec:", data.get("specVersion"))
+    print("Components:", len(components))
+
+    # Привязка SBOM к коммиту
+    commit_file = root / "commit-sha.txt"
+    if commit_file.exists():
+        recorded = commit_file.read_text(encoding="utf-8").strip()
+        expected = os.environ.get("CI_COMMIT_SHA", "").strip()
+        if expected and recorded != expected:
+            raise ValueError(f"SBOM commit mismatch: {recorded} != {expected}")
+        print("SBOM commit SHA:", recorded)
+    else:
+        raise ValueError("commit-sha.txt missing")
+
+    tree_text = tree.read_text(encoding="utf-8", errors="ignore")
+    checked = 0
+    for component in components:
+        group = component.get("group")
+        name = component.get("name")
+        version = component.get("version")
+        if not group or not name or not version:
+            continue
+        print("Component:", group, name, version)
+        if name in tree_text and version in tree_text:
+            print("MATCH Maven tree:", name, version)
+            checked += 1
+        if checked >= 3:
+            break
+    if checked < 3:
+        raise ValueError("Less than 3 SBOM components matched Maven dependency tree")
+    digest = hashlib.sha256(bom.read_bytes()).hexdigest()
+    print("SBOM SHA256:", digest)
+    print("SBOM validation: OK")
+except Exception as error:
+    print("SBOM validation failed:", error)
+    sys.exit(1)
+sys.exit(0)
+PYTHON
+'[0m
+
+[2026-12-19 16:55:11.434] [RUNNER] [[96mINFO[0m] [Выполняю скрипт] python3 - <<'PYTHON'
+import hashlib, json, os, sys
+from pathlib import Path
+root = Path("target/sbom")
+bom = root / "bom.json"
+tree = Path("target/dependency-tree.txt")
+try:
+    data = json.loads(bom.read_text(encoding="utf-8"))
+    if data.get("bomFormat") != "CycloneDX":
+        raise ValueError("Not a CycloneDX SBOM")
+    if data.get("specVersion") != "1.6":
+        raise ValueError("Unexpected CycloneDX schema version")
+    components = data.get("components", [])
+    if len(components) < 3:
+        raise ValueError("Less than 3 components in SBOM")
+    if not tree.exists():
+        raise ValueError("Maven dependency tree missing")
+    print("SBOM format:", data.get("bomFormat"))
+    print("SBOM spec:", data.get("specVersion"))
+    print("Components:", len(components))
+
+    # Привязка SBOM к коммиту
+    commit_file = root / "commit-sha.txt"
+    if commit_file.exists():
+        recorded = commit_file.read_text(encoding="utf-8").strip()
+        expected = os.environ.get("CI_COMMIT_SHA", "").strip()
+        if expected and recorded != expected:
+            raise ValueError(f"SBOM commit mismatch: {recorded} != {expected}")
+        print("SBOM commit SHA:", recorded)
+    else:
+        raise ValueError("commit-sha.txt missing")
+
+    tree_text = tree.read_text(encoding="utf-8", errors="ignore")
+    checked = 0
+    for component in components:
+        group = component.get("group")
+        name = component.get("name")
+        version = component.get("version")
+        if not group or not name or not version:
+            continue
+        print("Component:", group, name, version)
+        if name in tree_text and version in tree_text:
+            print("MATCH Maven tree:", name, version)
+            checked += 1
+        if checked >= 3:
+            break
+    if checked < 3:
+        raise ValueError("Less than 3 SBOM components matched Maven dependency tree")
+    digest = hashlib.sha256(bom.read_bytes()).hexdigest()
+    print("SBOM SHA256:", digest)
+    print("SBOM validation: OK")
+except Exception as error:
+    print("SBOM validation failed:", error)
+    sys.exit(1)
+sys.exit(0)
+PYTHON
+
+SBOM format: CycloneDX
+SBOM spec: 1.6
+Components: 122
+SBOM commit SHA: f1a57dcc4b821d7ff0becdce7a26f26e7bfa8255
+Component: org.springframework.boot spring-boot-starter-web 4.2.1
+MATCH Maven tree: spring-boot-starter-web 4.2.1
+Component: org.springframework.boot spring-boot-starter-jackson 4.2.1
+MATCH Maven tree: spring-boot-starter-jackson 4.2.1
+Component: org.springframework.boot spring-boot-jackson 4.2.1
+MATCH Maven tree: spring-boot-jackson 4.2.1
+SBOM SHA256: a1a84a0b74d8ac9566c6df9447ff66e8389d3fd9d6966a5f672863cbcb829e29
+SBOM validation: OK
+
+section_end:1797699311:script-0[0K
+
+section_start:1797699311:resolve-cache[0K[94mОбработка кеша[0m
+
+[2026-12-19 16:55:11.848] [RUNNER] [[96mINFO[0m] [Кеш не сконфигурирован]
+section_end:1797699311:resolve-cache[0K
+
+[2026-12-19 16:55:11.849] [RUNNER] [[96mINFO[0m] [Артефакты не сконфигурированы]
+section_start:1797699311:clean-resources[0K[94mФинализация выполнения[0m
+
+[2026-12-19 16:55:11.850] [RUNNER] [[96mINFO[0m] [Очистка ресурсов]
+[2026-12-19 16:55:12.323] [RUNNER] [[96mINFO[0m] [Очистка ресурсов завершена]
+section_end:1797699312:clean-resources[0K
+

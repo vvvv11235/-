@@ -1,0 +1,176 @@
+section_start:1797699315:prepare-executor[0K[94mПодготовка Docker-агента[0m
+
+[2026-12-19 16:55:15.064] [RUNNER] [[96mINFO[0m] [Используется Docker-агент с образом python:3.13-alpine]
+[2026-12-19 16:55:15.064] [RUNNER] [[96mINFO[0m] [Подготовка образа python:3.13-alpine]
+[2026-12-19 16:55:15.151] [RUNNER] [[96mINFO[0m] [Используется образ python:3.13-alpine]
+[2026-12-19 16:55:15.574] [RUNNER] [[96mINFO[0m] [Завершение подготовки Docker-агента]
+section_end:1797699315:prepare-executor[0K
+
+section_start:1797699316:clone-repository[0K[94mКлонирование репозитория[0m
+
+[2026-12-19 16:55:16.215] [RUNNER] [[96mINFO[0m] [Создаю директорию для шаблона репозитория]
+[2026-12-19 16:55:16.299] [RUNNER] [[96mINFO[0m] [Конфигурирую репозиторий]
+Initialized empty Git repository in /builds/v-d-klimova-edu-mtuci-ru/rbpo-practice-01/.git/
+[2026-12-19 16:55:16.575] [RUNNER] [[96mINFO[0m] [Конфигурирую remote репозитория]
+[2026-12-19 16:55:16.658] [RUNNER] [[96mINFO[0m] [Делаю fetch]
+[2026-12-19 16:55:17.029] [RUNNER] [[96mINFO[0m] [Переключаюсь в коммит f1a57dcc4b821d7ff0becdce7a26f26e7bfa8255]
+[2026-12-19 16:55:17.142] [RUNNER] [[96mINFO[0m] [Завершение клонирования репозитория]
+section_end:1797699317:clone-repository[0K
+
+section_start:1797699317:download-artifact[0K[94mЗагрузка артефактов[0m
+
+[2026-12-19 16:55:17.146] [RUNNER] [[96mINFO[0m] [Начинаю загрузку артефактов]
+[RUNNER] [RUNNER HELPER] allowedArtifactsUrl: https://gitflic.mtuci.ru/coordinator/job/fcf755ea-18f4-4cb4-a1c1-959bfb35cdb7/allow-artifact
+[RUNNER] [RUNNER HELPER] Downloading artifact: artifact.tar.gz
+[RUNNER] [RUNNER HELPER] Artifact downloaded
+[RUNNER] [RUNNER HELPER] Unpacking to: /builds/v-d-klimova-edu-mtuci-ru/rbpo-practice-01
+[RUNNER] [RUNNER HELPER] Unpacking finished
+[RUNNER] [RUNNER HELPER] Downloaded artifacts count 1.
+[2026-12-19 16:55:18.492] [RUNNER] [[96mINFO[0m] [Загрузка артефактов закончена]
+section_end:1797699318:download-artifact[0K
+
+section_start:1797699318:prepare-cache[0K[94mПодготовка кеша[0m
+
+[2026-12-19 16:55:18.492] [RUNNER] [[96mINFO[0m] [Кеш не сконфигурирован]
+section_end:1797699318:prepare-cache[0K
+
+section_start:1797699318:script-0[0K[94mВыполнение скрипта 'python3 -m pip install --no-cache-dir "jsonschema==4.25.1"'[0m
+
+[2026-12-19 16:55:18.514] [RUNNER] [[96mINFO[0m] [Выполняю скрипт] python3 -m pip install --no-cache-dir "jsonschema==4.25.1"
+Collecting jsonschema==4.25.1
+  Downloading jsonschema-4.25.1-py3-none-any.whl.metadata (7.6 kB)
+Collecting attrs>=22.2.0 (from jsonschema==4.25.1)
+  Downloading attrs-26.1.0-py3-none-any.whl.metadata (8.8 kB)
+Collecting jsonschema-specifications>=2023.03.6 (from jsonschema==4.25.1)
+  Downloading jsonschema_specifications-2025.9.1-py3-none-any.whl.metadata (2.9 kB)
+Collecting referencing>=0.28.4 (from jsonschema==4.25.1)
+  Downloading referencing-0.37.0-py3-none-any.whl.metadata (2.8 kB)
+Collecting rpds-py>=0.7.1 (from jsonschema==4.25.1)
+  Downloading rpds_py-2026.9.1-cp313-cp313-musllinux_1_2_x86_64.whl.metadata (4.1 kB)
+Downloading jsonschema-4.25.1-py3-none-any.whl (90 kB)
+Downloading attrs-26.1.0-py3-none-any.whl (67 kB)
+Downloading jsonschema_specifications-2025.9.1-py3-none-any.whl (18 kB)
+Downloading referencing-0.37.0-py3-none-any.whl (26 kB)
+Downloading rpds_py-2026.9.1-cp313-cp313-musllinux_1_2_x86_64.whl (578 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 578.2/578.2 kB 7.0 MB/s  0:00:00
+Installing collected packages: rpds-py, attrs, referencing, jsonschema-specifications, jsonschema
+
+Successfully installed attrs-26.1.0 jsonschema-4.25.1 jsonschema-specifications-2025.9.1 referencing-0.37.0 rpds-py-2026.9.1
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+
+[notice] A new release of pip is available: 26.2.2 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+
+section_end:1797699325:script-0[0K
+
+section_start:1797699325:script-1[0K[94mВыполнение скрипта 'mkdir -p target/cyclonedx-schema'[0m
+
+[2026-12-19 16:55:25.830] [RUNNER] [[96mINFO[0m] [Выполняю скрипт] mkdir -p target/cyclonedx-schema
+
+section_end:1797699325:script-1[0K
+
+section_start:1797699325:script-2[0K[94mВыполнение скрипта 'wget -q -O target/cyclonedx-schema/bom-1.6.schema.json https://raw.githubusercontent.com/CycloneDX/specification/master/schema/bom-1.6.schema.json'[0m
+
+[2026-12-19 16:55:25.931] [RUNNER] [[96mINFO[0m] [Выполняю скрипт] wget -q -O target/cyclonedx-schema/bom-1.6.schema.json https://raw.githubusercontent.com/CycloneDX/specification/master/schema/bom-1.6.schema.json
+
+section_end:1797699326:script-2[0K
+
+section_start:1797699326:script-3[0K[94mВыполнение скрипта 'wget -q -O target/cyclonedx-schema/spdx.schema.json https://raw.githubusercontent.com/CycloneDX/specification/master/schema/spdx.schema.json'[0m
+
+[2026-12-19 16:55:26.435] [RUNNER] [[96mINFO[0m] [Выполняю скрипт] wget -q -O target/cyclonedx-schema/spdx.schema.json https://raw.githubusercontent.com/CycloneDX/specification/master/schema/spdx.schema.json
+
+section_end:1797699326:script-3[0K
+
+section_start:1797699326:script-4[0K[94mВыполнение скрипта 'wget -q -O target/cyclonedx-schema/jsf-0.82.schema.json https://raw.githubusercontent.com/CycloneDX/specification/master/schema/jsf-0.82.schema.json'[0m
+
+[2026-12-19 16:55:26.839] [RUNNER] [[96mINFO[0m] [Выполняю скрипт] wget -q -O target/cyclonedx-schema/jsf-0.82.schema.json https://raw.githubusercontent.com/CycloneDX/specification/master/schema/jsf-0.82.schema.json
+
+section_end:1797699327:script-4[0K
+
+section_start:1797699327:script-5[0K[94mВыполнение скрипта 'python3 - <<'PYTHON'
+import json, sys
+from pathlib import Path
+from jsonschema import Draft7Validator, RefResolver
+schema_dir = Path("target/cyclonedx-schema")
+try:
+    bom = json.loads(Path("target/sbom/bom.json").read_text(encoding="utf-8"))
+    main_schema = json.loads((schema_dir / "bom-1.6.schema.json").read_text(encoding="utf-8"))
+    spdx_schema = json.loads((schema_dir / "spdx.schema.json").read_text(encoding="utf-8"))
+    jsf_schema = json.loads((schema_dir / "jsf-0.82.schema.json").read_text(encoding="utf-8"))
+    store = {
+        "http://cyclonedx.org/schema/bom-1.6.schema.json": main_schema,
+        "http://cyclonedx.org/schema/spdx.schema.json": spdx_schema,
+        "http://cyclonedx.org/schema/jsf-0.82.schema.json": jsf_schema,
+        "https://cyclonedx.org/schema/bom-1.6.schema.json": main_schema,
+        "https://cyclonedx.org/schema/spdx.schema.json": spdx_schema,
+        "https://cyclonedx.org/schema/jsf-0.82.schema.json": jsf_schema,
+    }
+    resolver = RefResolver(base_uri="http://cyclonedx.org/schema/", referrer=main_schema, store=store)
+    validator = Draft7Validator(main_schema, resolver=resolver)
+    errors = sorted(validator.iter_errors(bom), key=lambda e: list(e.path))
+    if errors:
+        print("CycloneDX 1.6 schema validation FAILED")
+        for error in errors[:20]:
+            location = "/".join(str(v) for v in error.absolute_path)
+            print(location or "<root>", "-", error.message)
+        sys.exit(1)
+    print("CycloneDX 1.6 JSON Schema validation: OK")
+    print("SBOM conforms to official CycloneDX 1.6 schema")
+except Exception as error:
+    print("CycloneDX schema validation NOT_COMPLETED:", error)
+    sys.exit(2)
+PYTHON
+'[0m
+
+[2026-12-19 16:55:27.245] [RUNNER] [[96mINFO[0m] [Выполняю скрипт] python3 - <<'PYTHON'
+import json, sys
+from pathlib import Path
+from jsonschema import Draft7Validator, RefResolver
+schema_dir = Path("target/cyclonedx-schema")
+try:
+    bom = json.loads(Path("target/sbom/bom.json").read_text(encoding="utf-8"))
+    main_schema = json.loads((schema_dir / "bom-1.6.schema.json").read_text(encoding="utf-8"))
+    spdx_schema = json.loads((schema_dir / "spdx.schema.json").read_text(encoding="utf-8"))
+    jsf_schema = json.loads((schema_dir / "jsf-0.82.schema.json").read_text(encoding="utf-8"))
+    store = {
+        "http://cyclonedx.org/schema/bom-1.6.schema.json": main_schema,
+        "http://cyclonedx.org/schema/spdx.schema.json": spdx_schema,
+        "http://cyclonedx.org/schema/jsf-0.82.schema.json": jsf_schema,
+        "https://cyclonedx.org/schema/bom-1.6.schema.json": main_schema,
+        "https://cyclonedx.org/schema/spdx.schema.json": spdx_schema,
+        "https://cyclonedx.org/schema/jsf-0.82.schema.json": jsf_schema,
+    }
+    resolver = RefResolver(base_uri="http://cyclonedx.org/schema/", referrer=main_schema, store=store)
+    validator = Draft7Validator(main_schema, resolver=resolver)
+    errors = sorted(validator.iter_errors(bom), key=lambda e: list(e.path))
+    if errors:
+        print("CycloneDX 1.6 schema validation FAILED")
+        for error in errors[:20]:
+            location = "/".join(str(v) for v in error.absolute_path)
+            print(location or "<root>", "-", error.message)
+        sys.exit(1)
+    print("CycloneDX 1.6 JSON Schema validation: OK")
+    print("SBOM conforms to official CycloneDX 1.6 schema")
+except Exception as error:
+    print("CycloneDX schema validation NOT_COMPLETED:", error)
+    sys.exit(2)
+PYTHON
+
+<stdin>:3: DeprecationWarning: jsonschema.RefResolver is deprecated as of v4.18.0, in favor of the https://github.com/python-jsonschema/referencing library, which provides more compliant referencing behavior as well as more flexible APIs for customization. A future release will remove RefResolver. Please file a feature request (on referencing) if you are missing an API for the kind of customization you need.
+CycloneDX 1.6 JSON Schema validation: OK
+SBOM conforms to official CycloneDX 1.6 schema
+
+section_end:1797699327:script-5[0K
+
+section_start:1797699327:resolve-cache[0K[94mОбработка кеша[0m
+
+[2026-12-19 16:55:27.856] [RUNNER] [[96mINFO[0m] [Кеш не сконфигурирован]
+section_end:1797699327:resolve-cache[0K
+
+[2026-12-19 16:55:27.857] [RUNNER] [[96mINFO[0m] [Артефакты не сконфигурированы]
+section_start:1797699327:clean-resources[0K[94mФинализация выполнения[0m
+
+[2026-12-19 16:55:27.858] [RUNNER] [[96mINFO[0m] [Очистка ресурсов]
+[2026-12-19 16:55:28.414] [RUNNER] [[96mINFO[0m] [Очистка ресурсов завершена]
+section_end:1797699328:clean-resources[0K
+

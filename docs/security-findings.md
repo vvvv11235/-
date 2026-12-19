@@ -343,3 +343,59 @@ SHA итогового коммита:
 Подтверждён полный цикл:
 
 `обнаружение -> блокировка -> исправление -> повторная проверка -> успешный SCA -> SBOM`
+
+---
+
+## Практическая работа 3. Шаг 5. Проверка полноты SBOM
+
+### 1. Результат валидации JSON и схемы CycloneDX
+
+SBOM сформирован плагином CycloneDX Maven Plugin 2.9.1 в формате JSON, спецификация CycloneDX 1.6, агрегированный (`makeAggregateBom`).
+
+Проверка выполнена в конвейере #126 (ветка `practice/03-supply-chain`, коммит `f1a57dcc4b821d7ff0becdce7a26f26e7bfa8255`):
+
+- **`sbom_validate` (job #562)** — структурная проверка:
+  - `SBOM format: CycloneDX`
+  - `SBOM spec: 1.6`
+  - `Components: 122`
+  - `SBOM commit SHA: f1a57dcc4b821d7ff0becdce7a26f26e7bfa8255` (совпадает с `$CI_COMMIT_SHA`)
+  - `SBOM SHA256: a1a84a0b74d8ac9566c6df9447ff66e8389d3fd9d6966a5f672863cbcb829e29`
+  - `SBOM validation: OK`
+
+- **`sbom_schema_validate` (job #563)** — проверка по официальной JSON-схеме CycloneDX 1.6:
+  - `CycloneDX 1.6 JSON Schema validation: OK`
+  - `SBOM conforms to official CycloneDX 1.6 schema`
+
+### 2. Сравнение компонентов SBOM с деревом Maven
+
+Сверка выполнена с `target/dependency-tree.txt` (дерево зависимостей той же сборки). Проверено 4 компонента, включая транзитивные:
+
+| Компонент | Версия | Тип | Цепочка включения | Наличие в SBOM |
+|---|---|---|---|---|
+| `org.springframework.boot:spring-boot-starter-web` | `4.2.1` | прямая | указана в `pom.xml` | подтверждено |
+| `org.springframework:spring-core` | `7.1.1` | транзитивная | `spring-boot-starter-web → spring-boot-starter → spring-boot → spring-core` | подтверждено |
+| `org.apache.tomcat.embed:tomcat-embed-core` | `11.0.30` | транзитивная | `spring-boot-starter-web → spring-boot-starter-tomcat → spring-boot-starter-tomcat-runtime → tomcat-embed-core` | подтверждено |
+| `tools.jackson.core:jackson-databind` | `3.1.9` | транзитивная | `spring-boot-starter-web → spring-boot-starter-jackson → spring-boot-jackson → jackson-databind` | подтверждено |
+
+В логе `sbom_validate` (#562) скрипт автоматически подтвердил совпадение минимум трёх компонентов:
+- `MATCH Maven tree: spring-boot-starter-web 4.2.1`
+- `MATCH Maven tree: spring-boot-starter-jackson 4.2.1`
+- `MATCH Maven tree: spring-boot-jackson 4.2.1`
+
+### 3. Связь контрольной CVE с компонентом и цепочкой включения
+
+В итоговом SBOM (после обновления зависимостей) уязвимостей с CVSS ≥ 7.0 нет. Для демонстрации связи CVE ↔ компонент ↔ цепочка включения используется контрольный пример из ветки `control/03-vulnerable-deps` (состояние до обновления Spring Boot).
+
+- **Компонент:** `org.apache.logging.log4j:log4j-api`
+- **Уязвимая версия:** `2.24.3`
+- **CVE:** `CVE-2026-34479`, CVSS 7.5 (High)
+- **Источник оценки:** OWASP Dependency-Check 12.1.6, база NVD
+- **Цепочка включения:**
+  `spring-boot-starter-web:3.5.4` → `spring-boot-starter:3.5.4` → `spring-boot-starter-logging:3.5.4` → `log4j-to-slf4j:2.24.3` → `log4j-api:2.24.3`
+- **Исправление:** после обновления Spring Boot до `4.2.1` в SBOM зафиксирован `log4j-api:2.26.1`, находка `CVE-2026-34479` исчезла (SCA: `clean`, 0 находок).
+
+### Итог
+
+- Валидация JSON и схемы CycloneDX 1.6 — пройдена.
+- Сверка компонентов с деревом Maven (включая транзитивные) — подтверждена.
+- Связь контрольной CVE с компонентом и цепочкой включения — задокументирована.
