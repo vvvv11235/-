@@ -48,10 +48,11 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- CONTROL: уязвимая версия dom4j 1.6.1 (CVE-2020-10683) -->
         <dependency>
-            <groupId>org.dom4j</groupId>
+            <groupId>dom4j</groupId>
             <artifactId>dom4j</artifactId>
-            <version>2.1.4</version>
+            <version>1.6.1</version>
         </dependency>
 
         <dependency>
