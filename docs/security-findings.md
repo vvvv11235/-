@@ -125,14 +125,15 @@ API key хранится в защищённой переменной GitFlic CI
 `NOT_COMPLETED`
 
 Технический сбой не считается отсутствием уязвимостей.
+
 ### Сведения о базе NVD
 
 - **Инструмент**: OWASP Dependency-Check 12.1.1
 - **Каталог кэша**: `.dependency-check-data/`
-- **Дата обновления базы**: <дата>
-- **Записей NVD в обновлении**: <число>
+- **Дата обновления базы**: NVD API Last Checked `2026-12-19T03:11:57+03`; NVD API Last Modified `2026-12-18T23:24:43Z`; reportDate `2026-12-19T13:41:12Z`
+- **Записей NVD в обновлении**: в JSON-отчёте отдельно не фиксируется; фиксируются даты последней проверки и модификации базы NVD (см. `scanInfo.dataSource`)
 - **Политика обновления**: `autoUpdate=true`, `nvdValidForHours=24`
-- **Проверка недоступной базы**: `.\mvnw.cmd dependency-check:check -DautoUpdate=false -DdataDirectory=C:\nonexistent-dir` → ошибка `<NoDataException / ...>`, отчёт не сформирован; технический отказ не трактуется как отсутствие CVE.
+- **Проверка недоступной базы**: `.\mvnw.cmd -B org.owasp:dependency-check-maven:12.1.1:check` с временными `dataDirectory=C:\empty-nvd-dir` и `autoUpdate=false` → `NoDataException: Autoupdate is disabled and the database does not exist`, отчёт не сформирован; технический отказ не трактуется как отсутствие CVE.
 
 ## Шаг 3. SCA и блокировка
 
