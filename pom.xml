@@ -17,7 +17,7 @@
 
     <properties>
         <java.version>21</java.version>
-        <dependency-check.version>12.1.1</dependency-check.version>
+        <dependency-check.version>12.1.6</dependency-check.version>
         <cyclonedx.version>2.9.1</cyclonedx.version>
     </properties>
 
@@ -48,6 +48,7 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Обновлено с уязвимой dom4j:dom4j:1.6.1 (CVE-2020-10683) на безопасную 2.1.4 -->
         <dependency>
             <groupId>org.dom4j</groupId>
             <artifactId>dom4j</artifactId>
@@ -72,7 +73,6 @@
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
             <scope>test</scope>
         </dependency>
-
     </dependencies>
 
     <build>
@@ -92,6 +92,7 @@
                     <target>${java.version}</target>
                 </configuration>
             </plugin>
+
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
@@ -111,6 +112,7 @@
                 <version>${cyclonedx.version}</version>
                 <configuration>
                     <projectType>application</projectType>
+                    <schemaVersion>1.6</schemaVersion>
                     <outputFormat>json</outputFormat>
                     <outputName>sbom</outputName>
                     <outputDirectory>${project.build.directory}/sbom</outputDirectory>

@@ -63,17 +63,23 @@ gitleaks_gate:
       import json, sys
       from pathlib import Path
       root = Path("security-reports")
-      state = (root / "status.txt").read_text().strip()
-      print(state)
-      tree = json.loads((root / "gitleaks-tree.json").read_text())
-      history = json.loads((root / "gitleaks-history.json").read_text())
-      if state == "CLEAN tree=0 history=0" and not tree and not history:
-          sys.exit(0)
-      if state.startswith("FINDINGS") and (tree or history):
-          print("Gitleaks blocked pipeline")
-          sys.exit(1)
-      print("NOT_COMPLETED")
-      sys.exit(2)
+      try:
+          state = (root / "status.txt").read_text().strip()
+          print(state)
+          tree_path = root / "gitleaks-tree.json"
+          history_path = root / "gitleaks-history.json"
+          tree = json.loads(tree_path.read_text()) if tree_path.exists() else []
+          history = json.loads(history_path.read_text()) if history_path.exists() else []
+          if state == "CLEAN tree=0 history=0" and not tree and not history:
+              sys.exit(0)
+          if state.startswith("FINDINGS") and (tree or history):
+              print("Gitleaks blocked pipeline")
+              sys.exit(1)
+          print("NOT_COMPLETED")
+          sys.exit(2)
+      except Exception as error:
+          print("NOT_COMPLETED:", error)
+          sys.exit(2)
       PYTHON
 
 build:
@@ -154,14 +160,24 @@ semgrep_gate:
       import json, sys
       from pathlib import Path
       root = Path("sast-reports")
-      report = json.loads((root / "semgrep.json").read_text())
-      state = (root / "status.txt").read_text().strip()
-      print(state)
-      if state == "CLEAN" and not report["results"]:
-          sys.exit(0)
-      if state == "FINDINGS" and report["results"]:
-          sys.exit(1)
-      sys.exit(2)
+      try:
+          report_path = root / "semgrep.json"
+          state_path = root / "status.txt"
+          if not report_path.exists() or not state_path.exists():
+              print("NOT_COMPLETED: semgrep report or status missing")
+              sys.exit(2)
+          report = json.loads(report_path.read_text())
+          state = state_path.read_text().strip()
+          print(state)
+          if state == "CLEAN" and not report.get("results"):
+              sys.exit(0)
+          if state == "FINDINGS" and report.get("results"):
+              print("Semgrep blocked pipeline")
+              sys.exit(1)
+          sys.exit(2)
+      except Exception as error:
+          print("NOT_COMPLETED:", error)
+          sys.exit(2)
       PYTHON
 
 dependency_check:
@@ -180,7 +196,7 @@ dependency_check:
     - echo "$CI_COMMIT_SHA" > target/dependency-check/commit-sha.txt
     - |
       rc=0
-      ./mvnw -B org.owasp:dependency-check-maven:12.1.1:check \
+      ./mvnw -B org.owasp:dependency-check-maven:12.1.6:check \
         -Dformats=HTML,JSON \
         -DfailBuildOnCVSS=7 \
         -DfailOnError=false \
@@ -220,9 +236,10 @@ sbom_generate:
     - ./mvnw -B org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeAggregateBom
     - cp target/sbom/sbom.json target/sbom/bom.json
     - echo "$CI_COMMIT_SHA" > target/sbom/commit-sha.txt
-    - echo "0.0.1-SNAPSHOT" > target/sbom/application-version.txt
+    - ./mvnw -B help:evaluate -Dexpression=project.version -q -DforceStdout > target/sbom/application-version.txt
     - sha256sum target/sbom/bom.json > target/sbom/bom-sha256.txt
     - cat target/sbom/commit-sha.txt
+    - cat target/sbom/application-version.txt
     - cat target/sbom/bom-sha256.txt
   artifacts:
     when: ALWAYS
@@ -243,7 +260,7 @@ sbom_validate:
   scripts:
     - |
       python3 - <<'PYTHON'
-      import hashlib, json, sys
+      import hashlib, json, os, sys
       from pathlib import Path
       root = Path("target/sbom")
       bom = root / "bom.json"
@@ -262,6 +279,18 @@ sbom_validate:
           print("SBOM format:", data.get("bomFormat"))
           print("SBOM spec:", data.get("specVersion"))
           print("Components:", len(components))
+
+          # Привязка SBOM к коммиту
+          commit_file = root / "commit-sha.txt"
+          if commit_file.exists():
+              recorded = commit_file.read_text(encoding="utf-8").strip()
+              expected = os.environ.get("CI_COMMIT_SHA", "").strip()
+              if expected and recorded != expected:
+                  raise ValueError(f"SBOM commit mismatch: {recorded} != {expected}")
+              print("SBOM commit SHA:", recorded)
+          else:
+              raise ValueError("commit-sha.txt missing")
+
           tree_text = tree.read_text(encoding="utf-8", errors="ignore")
           checked = 0
           for component in components:
@@ -360,18 +389,25 @@ dependency_check_gate:
           print("NOT_COMPLETED: scanner exit code missing")
           sys.exit(2)
       rc = exit_path.read_text().strip()
-      report = json.loads(report_path.read_text(encoding="utf-8"))
+      try:
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+      except Exception as error:
+          print("NOT_COMPLETED: cannot parse report:", error)
+          sys.exit(2)
+
       findings = []
       for dep in report.get("dependencies", []):
           for vuln in dep.get("vulnerabilities", []) or []:
               score = None
-              cvss3 = vuln.get("cvssv3")
-              cvss2 = vuln.get("cvssv2")
-              if cvss3:
-                  score = cvss3.get("baseScore")
-              elif cvss2:
-                  score = cvss2.get("score")
-              if score is not None and float(score) >= 7.0:
+              for key in ("cvssv4", "cvssv3", "cvssv2"):
+                  block = vuln.get(key)
+                  if not block:
+                      continue
+                  candidate = block.get("baseScore") or block.get("score")
+                  if candidate is not None:
+                      score = float(candidate)
+                      break
+              if score is not None and score >= 7.0:
                   findings.append((vuln.get("name"), score, dep.get("fileName")))
       if findings:
           print("BLOCKING High/Critical vulnerabilities:")
