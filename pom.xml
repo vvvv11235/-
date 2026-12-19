@@ -68,6 +68,13 @@
             <scope>test</scope>
         </dependency>
 
+        <!-- Spring Boot 4: тестовый стартер для веб-MVC -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
     </dependencies>
 
     <build>
@@ -139,11 +146,7 @@
                     <nvdValidForHours>24</nvdValidForHours>
                     <failBuildOnCVSS>7</failBuildOnCVSS>
                     <nvdApiKeyEnvironmentVariable>NVD_API_KEY</nvdApiKeyEnvironmentVariable>
-                    <analyzers>
-                        <analyzer>NVD</analyzer>
-                        <analyzer>Central</analyzer>
-                        <analyzer>RetireJS</analyzer>
-                    </analyzers>
+                    <analyzer.ossindex.enabled>false</analyzer.ossindex.enabled>
                     <skipTestScope>false</skipTestScope>
                     <skipProvidedScope>false</skipProvidedScope>
                     <skipRuntimeScope>false</skipRuntimeScope>
