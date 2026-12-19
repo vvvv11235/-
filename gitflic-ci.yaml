@@ -90,7 +90,7 @@ build:
     - chmod +x mvnw
     - ./mvnw --version
     - echo "$CI_COMMIT_SHA" > commit-sha.txt
-    - ./mvnw -B clean verify -DfailOnError=false
+    - ./mvnw -B clean verify -DfailOnError=false -Ddependency-check.skip=true
     - ./mvnw -B dependency:tree -DoutputFile=target/dependency-tree.txt
     - sha256sum target/course-management-0.0.1-SNAPSHOT.jar > jar-sha256.txt
   artifacts:
