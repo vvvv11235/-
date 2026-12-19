@@ -180,7 +180,7 @@ dependency_check:
     - echo "$CI_COMMIT_SHA" > target/dependency-check/commit-sha.txt
     - |
       rc=0
-      ./mvnw -B org.owasp:dependency-check-maven:13.1.0:check \
+      ./mvnw -B org.owasp:dependency-check-maven:12.1.1:check \
         -Dformats=HTML,JSON \
         -DfailBuildOnCVSS=7 \
         -DfailOnError=true \
@@ -216,7 +216,7 @@ sbom_generate:
   scripts:
     - chmod +x mvnw
     - mkdir -p target/sbom
-    - ./mvnw -B org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeAggregateBom
+    - ./mvnw -B org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeAggregateBom
     - cp target/bom.json target/sbom/bom.json
     - echo "$CI_COMMIT_SHA" > target/sbom/commit-sha.txt
     - echo "0.0.1-SNAPSHOT" > target/sbom/application-version.txt
