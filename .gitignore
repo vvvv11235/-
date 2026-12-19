@@ -1,1 +1,5 @@
-"target/" 
+.idea/
+*.iml
+target/
+project.zip
+.dependency-check-data/
