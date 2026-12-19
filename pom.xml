@@ -146,7 +146,6 @@
                     <nvdValidForHours>24</nvdValidForHours>
                     <failBuildOnCVSS>7</failBuildOnCVSS>
                     <nvdApiKeyEnvironmentVariable>NVD_API_KEY</nvdApiKeyEnvironmentVariable>
-                    <analyzer.ossindex.enabled>false</analyzer.ossindex.enabled>
                     <skipTestScope>false</skipTestScope>
                     <skipProvidedScope>false</skipProvidedScope>
                     <skipRuntimeScope>false</skipRuntimeScope>
