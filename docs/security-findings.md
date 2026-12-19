@@ -125,6 +125,14 @@ API key хранится в защищённой переменной GitFlic CI
 `NOT_COMPLETED`
 
 Технический сбой не считается отсутствием уязвимостей.
+### Сведения о базе NVD
+
+- **Инструмент**: OWASP Dependency-Check 12.1.1
+- **Каталог кэша**: `.dependency-check-data/`
+- **Дата обновления базы**: <дата>
+- **Записей NVD в обновлении**: <число>
+- **Политика обновления**: `autoUpdate=true`, `nvdValidForHours=24`
+- **Проверка недоступной базы**: `.\mvnw.cmd dependency-check:check -DautoUpdate=false -DdataDirectory=C:\nonexistent-dir` → ошибка `<NoDataException / ...>`, отчёт не сформирован; технический отказ не трактуется как отсутствие CVE.
 
 ## Шаг 3. SCA и блокировка
 
