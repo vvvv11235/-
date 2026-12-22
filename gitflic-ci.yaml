@@ -428,6 +428,7 @@ container_gate:
   tags:
     - barkov
   needs: []
+  when: always
   scripts:
     - mkdir -p reports/container
     - cp docs/container/trivy-config.json reports/container/
@@ -450,6 +451,7 @@ publish:
     - gitleaks_gate
     - semgrep_gate
     - dependency_check_gate
+  when: always
   scripts:
     - mkdir -p reports/container
     - cp docs/container/trivy-config.json reports/container/
