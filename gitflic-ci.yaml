@@ -1,0 +1,481 @@
+﻿stages:
+  - secrets
+  - secrets_check
+  - build
+  - sast
+  - sast_check
+  - sca
+  - sbom
+  - sbom_check
+  - sca_check
+  - container
+  - publish
+
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository"
+  CONTAINER_IMAGE: "course-management:p4-${CI_COMMIT_SHORT_SHA}"
+
+gitleaks_scan:
+  stage: secrets
+  image:
+    name: zricethezav/gitleaks:v8.24.2
+    entrypoint: [""]
+  tags:
+    - barkov
+  scripts:
+    - mkdir -p security-reports
+    - echo "NOT_COMPLETED" > security-reports/status.txt
+    - git rev-parse HEAD > security-reports/commit-sha.txt
+    - |
+      scan_secrets() {
+        gitleaks version || return 2
+        if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+          git fetch --unshallow || return 2
+        fi
+        git rev-list --count HEAD > security-reports/commits.txt || return 2
+        tree=0
+        history=0
+        gitleaks dir . --redact=100 --report-format json --report-path security-reports/gitleaks-tree.json --exit-code 10 || tree=$?
+        gitleaks git --log-opts="HEAD" --redact=100 --report-format json --report-path security-reports/gitleaks-history.json --exit-code 10 || history=$?
+        case "$tree,$history" in
+          0,0) result=CLEAN ;;
+          10,0|0,10|10,10) result=FINDINGS ;;
+          *) result=NOT_COMPLETED ;;
+        esac
+        echo "$result tree=$tree history=$history" > security-reports/status.txt
+      }
+      scan_secrets || echo "NOT_COMPLETED" > security-reports/status.txt
+      cat security-reports/status.txt
+  artifacts:
+    when: ALWAYS
+    expire_in: never
+    paths:
+      - security-reports/
+
+gitleaks_gate:
+  stage: secrets_check
+  needs: [gitleaks_scan]
+  image:
+    name: python:3.13-alpine
+    entrypoint: [""]
+  tags:
+    - barkov
+  scripts:
+    - |
+      python3 - <<'PYTHON'
+      import json, sys
+      from pathlib import Path
+      root = Path("security-reports")
+      try:
+          state = (root / "status.txt").read_text().strip()
+          print(state)
+          tree_path = root / "gitleaks-tree.json"
+          history_path = root / "gitleaks-history.json"
+          tree = json.loads(tree_path.read_text()) if tree_path.exists() else []
+          history = json.loads(history_path.read_text()) if history_path.exists() else []
+          if state == "CLEAN tree=0 history=0" and not tree and not history:
+              sys.exit(0)
+          if state.startswith("FINDINGS") and (tree or history):
+              print("Gitleaks blocked pipeline")
+              sys.exit(1)
+          print("NOT_COMPLETED")
+          sys.exit(2)
+      except Exception as error:
+          print("NOT_COMPLETED:", error)
+          sys.exit(2)
+      PYTHON
+
+build:
+  stage: build
+  image: eclipse-temurin:21-jdk
+  tags:
+    - barkov
+  cache:
+    key: maven-repo-cache
+    paths:
+      - .m2/repository
+  scripts:
+    - java -version
+    - chmod +x mvnw
+    - ./mvnw --version
+    - echo "$CI_COMMIT_SHA" > commit-sha.txt
+    - ./mvnw -B clean verify -DfailOnError=false
+    - ./mvnw -B dependency:tree -DoutputFile=target/dependency-tree.txt
+    - sha256sum target/course-management-0.0.1-SNAPSHOT.jar > jar-sha256.txt
+  artifacts:
+    when: ALWAYS
+    expire_in: never
+    paths:
+      - target/course-management-0.0.1-SNAPSHOT.jar
+      - target/surefire-reports/
+      - target/dependency-tree.txt
+      - commit-sha.txt
+      - jar-sha256.txt
+    reports:
+      junit:
+        paths:
+          - target/surefire-reports/TEST-*.xml
+
+semgrep_scan:
+  stage: sast
+  image:
+    name: semgrep/semgrep:1.120.0
+    entrypoint: [""]
+  tags:
+    - barkov
+  scripts:
+    - mkdir -p sast-reports
+    - semgrep --version
+    - git rev-parse HEAD > sast-reports/commit-sha.txt
+    - |
+      rc=0
+      semgrep scan \
+        --config p/java \
+        --config p/owasp-top-ten \
+        --severity ERROR \
+        --strict \
+        --error \
+        --metrics=off \
+        --disable-version-check \
+        --json \
+        --output sast-reports/semgrep.json . || rc=$?
+      echo "$rc" > sast-reports/exit-code.txt
+      if [ "$rc" = "0" ]; then echo "CLEAN" > sast-reports/status.txt
+      elif [ "$rc" = "1" ]; then echo "FINDINGS" > sast-reports/status.txt
+      else echo "NOT_COMPLETED" > sast-reports/status.txt; fi
+  artifacts:
+    when: ALWAYS
+    expire_in: never
+    paths:
+      - sast-reports/
+
+semgrep_gate:
+  stage: sast_check
+  needs: [semgrep_scan]
+  image:
+    name: python:3.13-alpine
+    entrypoint: [""]
+  tags:
+    - barkov
+  scripts:
+    - |
+      python3 - <<'PYTHON'
+      import json, sys
+      from pathlib import Path
+      root = Path("sast-reports")
+      try:
+          report_path = root / "semgrep.json"
+          state_path = root / "status.txt"
+          if not report_path.exists() or not state_path.exists():
+              print("NOT_COMPLETED: semgrep report or status missing")
+              sys.exit(2)
+          report = json.loads(report_path.read_text())
+          state = state_path.read_text().strip()
+          print(state)
+          if state == "CLEAN" and not report.get("results"):
+              sys.exit(0)
+          if state == "FINDINGS" and report.get("results"):
+              print("Semgrep blocked pipeline")
+              sys.exit(1)
+          sys.exit(2)
+      except Exception as error:
+          print("NOT_COMPLETED:", error)
+          sys.exit(2)
+      PYTHON
+
+dependency_check:
+  stage: sca
+  image: eclipse-temurin:21-jdk
+  tags:
+    - barkov
+  cache:
+    key: dependency-check-cache
+    paths:
+      - .m2/repository
+      - .dependency-check-data
+  scripts:
+    - chmod +x mvnw
+    - mkdir -p target/dependency-check
+    - echo "$CI_COMMIT_SHA" > target/dependency-check/commit-sha.txt
+    - |
+      rc=0
+      ./mvnw -B org.owasp:dependency-check-maven:12.1.6:check \
+        -Dformats=HTML,JSON \
+        -DfailBuildOnCVSS=7 \
+        -DfailOnError=false \
+        -DdataDirectory=.dependency-check-data \
+        -DossIndexAnalyzerEnabled=false \
+        ${NVD_API_KEY:+-DnvdApiKey="$NVD_API_KEY"} || rc=$?
+      echo "$rc" > target/dependency-check/exit-code.txt
+      if [ -f target/dependency-check/dependency-check-report.json ]; then
+        cp target/dependency-check/dependency-check-report.json target/dependency-check/report.json
+      elif [ -f target/dependency-check-report.json ]; then
+        cp target/dependency-check-report.json target/dependency-check/report.json
+      fi
+      if [ -f target/dependency-check/dependency-check-report.html ]; then
+        cp target/dependency-check/dependency-check-report.html target/dependency-check/report.html
+      elif [ -f target/dependency-check-report.html ]; then
+        cp target/dependency-check-report.html target/dependency-check/report.html
+      fi
+      exit 0
+  artifacts:
+    when: ALWAYS
+    expire_in: never
+    paths:
+      - target/dependency-check/
+
+sbom_generate:
+  stage: sbom
+  image: eclipse-temurin:21-jdk
+  tags:
+    - barkov
+  cache:
+    key: maven-repo-cache
+    paths:
+      - .m2/repository
+  scripts:
+    - chmod +x mvnw
+    - mkdir -p target/sbom
+    - ./mvnw -B org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeAggregateBom
+    - cp target/sbom/sbom.json target/sbom/bom.json
+    - echo "$CI_COMMIT_SHA" > target/sbom/commit-sha.txt
+    - ./mvnw -B help:evaluate -Dexpression=project.version -q -DforceStdout > target/sbom/application-version.txt
+    - sha256sum target/sbom/bom.json > target/sbom/bom-sha256.txt
+    - cat target/sbom/commit-sha.txt
+    - cat target/sbom/application-version.txt
+    - cat target/sbom/bom-sha256.txt
+  artifacts:
+    when: ALWAYS
+    expire_in: never
+    paths:
+      - target/sbom/
+
+sbom_validate:
+  stage: sbom_check
+  needs:
+    - sbom_generate
+    - build
+  image:
+    name: python:3.13-alpine
+    entrypoint: [""]
+  tags:
+    - barkov
+  scripts:
+    - |
+      python3 - <<'PYTHON'
+      import hashlib, json, os, sys
+      from pathlib import Path
+      root = Path("target/sbom")
+      bom = root / "bom.json"
+      tree = Path("target/dependency-tree.txt")
+      try:
+          data = json.loads(bom.read_text(encoding="utf-8"))
+          if data.get("bomFormat") != "CycloneDX":
+              raise ValueError("Not a CycloneDX SBOM")
+          if data.get("specVersion") != "1.6":
+              raise ValueError("Unexpected CycloneDX schema version")
+          components = data.get("components", [])
+          if len(components) < 3:
+              raise ValueError("Less than 3 components in SBOM")
+          if not tree.exists():
+              raise ValueError("Maven dependency tree missing")
+          print("SBOM format:", data.get("bomFormat"))
+          print("SBOM spec:", data.get("specVersion"))
+          print("Components:", len(components))
+
+          commit_file = root / "commit-sha.txt"
+          if commit_file.exists():
+              recorded = commit_file.read_text(encoding="utf-8").strip()
+              expected = os.environ.get("CI_COMMIT_SHA", "").strip()
+              if expected and recorded != expected:
+                  raise ValueError(f"SBOM commit mismatch: {recorded} != {expected}")
+              print("SBOM commit SHA:", recorded)
+          else:
+              raise ValueError("commit-sha.txt missing")
+
+          tree_text = tree.read_text(encoding="utf-8", errors="ignore")
+          checked = 0
+          for component in components:
+              group = component.get("group")
+              name = component.get("name")
+              version = component.get("version")
+              if not group or not name or not version:
+                  continue
+              print("Component:", group, name, version)
+              if name in tree_text and version in tree_text:
+                  print("MATCH Maven tree:", name, version)
+                  checked += 1
+              if checked >= 3:
+                  break
+          if checked < 3:
+              raise ValueError("Less than 3 SBOM components matched Maven dependency tree")
+          digest = hashlib.sha256(bom.read_bytes()).hexdigest()
+          print("SBOM SHA256:", digest)
+          print("SBOM validation: OK")
+      except Exception as error:
+          print("SBOM validation failed:", error)
+          sys.exit(1)
+      sys.exit(0)
+      PYTHON
+
+sbom_schema_validate:
+  stage: sbom_check
+  needs:
+    - sbom_generate
+  image:
+    name: python:3.13-alpine
+    entrypoint: [""]
+  tags:
+    - barkov
+  scripts:
+    - python3 -m pip install --no-cache-dir "jsonschema==4.25.1"
+    - mkdir -p target/cyclonedx-schema
+    - wget -q -O target/cyclonedx-schema/bom-1.6.schema.json https://raw.githubusercontent.com/CycloneDX/specification/master/schema/bom-1.6.schema.json
+    - wget -q -O target/cyclonedx-schema/spdx.schema.json https://raw.githubusercontent.com/CycloneDX/specification/master/schema/spdx.schema.json
+    - wget -q -O target/cyclonedx-schema/jsf-0.82.schema.json https://raw.githubusercontent.com/CycloneDX/specification/master/schema/jsf-0.82.schema.json
+    - |
+      python3 - <<'PYTHON'
+      import json, sys
+      from pathlib import Path
+      from jsonschema import Draft7Validator, RefResolver
+      schema_dir = Path("target/cyclonedx-schema")
+      try:
+          bom = json.loads(Path("target/sbom/bom.json").read_text(encoding="utf-8"))
+          main_schema = json.loads((schema_dir / "bom-1.6.schema.json").read_text(encoding="utf-8"))
+          spdx_schema = json.loads((schema_dir / "spdx.schema.json").read_text(encoding="utf-8"))
+          jsf_schema = json.loads((schema_dir / "jsf-0.82.schema.json").read_text(encoding="utf-8"))
+          store = {
+              "http://cyclonedx.org/schema/bom-1.6.schema.json": main_schema,
+              "http://cyclonedx.org/schema/spdx.schema.json": spdx_schema,
+              "http://cyclonedx.org/schema/jsf-0.82.schema.json": jsf_schema,
+              "https://cyclonedx.org/schema/bom-1.6.schema.json": main_schema,
+              "https://cyclonedx.org/schema/spdx.schema.json": spdx_schema,
+              "https://cyclonedx.org/schema/jsf-0.82.schema.json": jsf_schema,
+          }
+          resolver = RefResolver(base_uri="http://cyclonedx.org/schema/", referrer=main_schema, store=store)
+          validator = Draft7Validator(main_schema, resolver=resolver)
+          errors = sorted(validator.iter_errors(bom), key=lambda e: list(e.path))
+          if errors:
+              print("CycloneDX 1.6 schema validation FAILED")
+              for error in errors[:20]:
+                  location = "/".join(str(v) for v in error.absolute_path)
+                  print(location or "<root>", "-", error.message)
+              sys.exit(1)
+          print("CycloneDX 1.6 JSON Schema validation: OK")
+          print("SBOM conforms to official CycloneDX 1.6 schema")
+      except Exception as error:
+          print("CycloneDX schema validation NOT_COMPLETED:", error)
+          sys.exit(2)
+      PYTHON
+
+dependency_check_gate:
+  stage: sca_check
+  needs: [dependency_check]
+  image:
+    name: python:3.13-alpine
+    entrypoint: [""]
+  tags:
+    - barkov
+  scripts:
+    - |
+      python3 - <<'PYTHON'
+      import json, sys
+      from pathlib import Path
+      root = Path("target/dependency-check")
+      report_path = root / "report.json"
+      exit_path = root / "exit-code.txt"
+      if not report_path.exists():
+          print("NOT_COMPLETED: Dependency-Check report missing")
+          sys.exit(2)
+      if not exit_path.exists():
+          print("NOT_COMPLETED: scanner exit code missing")
+          sys.exit(2)
+      rc = exit_path.read_text().strip()
+      try:
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+      except Exception as error:
+          print("NOT_COMPLETED: cannot parse report:", error)
+          sys.exit(2)
+
+      findings = []
+      for dep in report.get("dependencies", []):
+          for vuln in dep.get("vulnerabilities", []) or []:
+              score = None
+              for key in ("cvssv4", "cvssv3", "cvssv2"):
+                  block = vuln.get(key)
+                  if not block:
+                      continue
+                  candidate = block.get("baseScore") or block.get("score")
+                  if candidate is not None:
+                      score = float(candidate)
+                      break
+              if score is not None and score >= 7.0:
+                  findings.append((vuln.get("name"), score, dep.get("fileName")))
+      if findings:
+          print("BLOCKING High/Critical vulnerabilities:")
+          for cve, score, component in findings:
+              print(cve, "CVSS", score, component)
+          sys.exit(1)
+      if rc != "0":
+          print("WARNING: scanner exit code:", rc, "(report exists, continuing)")
+      print("SCA CLEAN: no CVSS >= 7.0 findings")
+      sys.exit(0)
+      PYTHON
+
+container_checks:
+  stage: container
+  image: docker:28.3.2-cli
+  tags:
+    - barkov
+  needs:
+    - build
+  scripts:
+    - mkdir -p reports/container
+    - docker build --platform linux/amd64 --build-arg APP_COMMIT="$CI_COMMIT_SHA" --build-arg APP_VERSION=0.0.1-SNAPSHOT -f Dockerfile -t "$CONTAINER_IMAGE" .
+    - docker save -o reports/container/image.tar "$CONTAINER_IMAGE"
+    - docker run --rm -v "$PWD:/workspace" -w /workspace aquasec/trivy:0.77.0 config --format json --output reports/container/trivy-config.json Dockerfile
+    - docker run --rm -v "$PWD:/workspace" -w /workspace aquasec/trivy:0.77.0 image --input reports/container/image.tar --format json --output reports/container/trivy-image.json
+    - docker run --rm aquasec/trivy:0.77.0 --version > reports/container/trivy-version.txt
+  artifacts:
+    when: ALWAYS
+    expire_in: never
+    paths:
+      - reports/container/
+
+container_gate:
+  stage: container
+  image: python:3.13-alpine
+  tags:
+    - barkov
+  needs:
+    - container_checks
+  scripts:
+    - python3 ci/check-container-gates.py
+  artifacts:
+    when: ALWAYS
+    expire_in: never
+    paths:
+      - reports/container/
+
+publish:
+  stage: publish
+  image: docker:28.3.2-cli
+  tags:
+    - barkov
+  needs:
+    - container_checks
+    - container_gate
+    - gitleaks_gate
+    - semgrep_gate
+    - dependency_check_gate
+  scripts:
+    - python3 ci/check-container-gates.py
+    - docker load -i reports/container/image.tar
+    - echo "$REGISTRY_PASSWORD" | docker login "$REGISTRY_HOST" -u "$REGISTRY_USERNAME" --password-stdin
+    - docker tag "$CONTAINER_IMAGE" "$REGISTRY_IMAGE:sha-$CI_COMMIT_SHA"
+    - docker push "$REGISTRY_IMAGE:sha-$CI_COMMIT_SHA"
+  artifacts:
+    when: ALWAYS
+    expire_in: never
+    paths:
+      - reports/container/
