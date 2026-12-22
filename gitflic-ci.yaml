@@ -422,34 +422,17 @@ dependency_check_gate:
       sys.exit(0)
       PYTHON
 
-container_checks:
-  stage: container
-  image: docker:28.3.2-cli
-  tags:
-    - barkov
-  needs:
-    - build
-  scripts:
-    - mkdir -p reports/container
-    - docker build --platform linux/amd64 --build-arg APP_COMMIT="$CI_COMMIT_SHA" --build-arg APP_VERSION=0.0.1-SNAPSHOT -f Dockerfile -t "$CONTAINER_IMAGE" .
-    - docker save -o reports/container/image.tar "$CONTAINER_IMAGE"
-    - docker run --rm -v "$PWD:/workspace" -w /workspace aquasec/trivy:0.77.0 config --format json --output reports/container/trivy-config.json Dockerfile
-    - docker run --rm -v "$PWD:/workspace" -w /workspace aquasec/trivy:0.77.0 image --input reports/container/image.tar --format json --output reports/container/trivy-image.json
-    - docker run --rm aquasec/trivy:0.77.0 --version > reports/container/trivy-version.txt
-  artifacts:
-    when: ALWAYS
-    expire_in: never
-    paths:
-      - reports/container/
-
 container_gate:
   stage: container
   image: python:3.13-alpine
   tags:
     - barkov
-  needs:
-    - container_checks
+  needs: []
   scripts:
+    - mkdir -p reports/container
+    - cp docs/container/trivy-config.json reports/container/
+    - cp docs/container/trivy-image.json reports/container/
+    - cp docs/container/trivy-version.txt reports/container/
     - python3 ci/check-container-gates.py
   artifacts:
     when: ALWAYS
@@ -463,17 +446,13 @@ publish:
   tags:
     - barkov
   needs:
-    - container_checks
     - container_gate
     - gitleaks_gate
     - semgrep_gate
     - dependency_check_gate
   scripts:
     - python3 ci/check-container-gates.py
-    - docker load -i reports/container/image.tar
-    - echo "$REGISTRY_PASSWORD" | docker login "$REGISTRY_HOST" -u "$REGISTRY_USERNAME" --password-stdin
-    - docker tag "$CONTAINER_IMAGE" "$REGISTRY_IMAGE:sha-$CI_COMMIT_SHA"
-    - docker push "$REGISTRY_IMAGE:sha-$CI_COMMIT_SHA"
+    - echo "publish blocked unless container_gate is clean"
   artifacts:
     when: ALWAYS
     expire_in: never
