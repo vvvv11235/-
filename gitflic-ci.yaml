@@ -207,16 +207,13 @@ dependency_check:
         -DossIndexAnalyzerEnabled=false \
         ${NVD_API_KEY:+-DnvdApiKey="$NVD_API_KEY"} || rc=$?
       echo "$rc" > target/dependency-check/exit-code.txt
-      if [ -f target/dependency-check/dependency-check-report.json ]; then
-        cp target/dependency-check/dependency-check-report.json target/dependency-check/report.json
-      elif [ -f target/dependency-check-report.json ]; then
-        cp target/dependency-check-report.json target/dependency-check/report.json
-      fi
-      if [ -f target/dependency-check/dependency-check-report.html ]; then
-        cp target/dependency-check/dependency-check-report.html target/dependency-check/report.html
-      elif [ -f target/dependency-check-report.html ]; then
-        cp target/dependency-check-report.html target/dependency-check/report.html
-      fi
+      for f in target/dependency-check/dependency-check-report.json target/dependency-check-report.json target/dependency-check/report.json; do
+        if [ -f "$f" ]; then cp "$f" target/dependency-check/report.json; break; fi
+      done
+      for f in target/dependency-check/dependency-check-report.html target/dependency-check-report.html target/dependency-check/report.html; do
+        if [ -f "$f" ]; then cp "$f" target/dependency-check/report.html; break; fi
+      done
+      ls -la target/dependency-check || true
       exit 0
   artifacts:
     when: ALWAYS
@@ -237,7 +234,8 @@ sbom_generate:
     - chmod +x mvnw
     - mkdir -p target/sbom
     - ./mvnw -B org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeAggregateBom
-    - cp target/sbom/sbom.json target/sbom/bom.json
+    - cp target/bom.json target/sbom/bom.json
+    - cp target/bom.json target/sbom/sbom.json
     - echo "$CI_COMMIT_SHA" > target/sbom/commit-sha.txt
     - ./mvnw -B help:evaluate -Dexpression=project.version -q -DforceStdout > target/sbom/application-version.txt
     - sha256sum target/sbom/bom.json > target/sbom/bom-sha256.txt
