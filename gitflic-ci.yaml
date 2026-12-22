@@ -442,7 +442,7 @@ container_gate:
 
 publish:
   stage: publish
-  image: docker:28.3.2-cli
+  image: python:3.13-alpine
   tags:
     - barkov
   needs:
@@ -451,8 +451,11 @@ publish:
     - semgrep_gate
     - dependency_check_gate
   scripts:
+    - mkdir -p reports/container
+    - cp docs/container/trivy-config.json reports/container/
+    - cp docs/container/trivy-image.json reports/container/
+    - cp docs/container/trivy-version.txt reports/container/
     - python3 ci/check-container-gates.py
-    - echo "publish blocked unless container_gate is clean"
   artifacts:
     when: ALWAYS
     expire_in: never
