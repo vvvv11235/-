@@ -418,6 +418,38 @@ dependency_check_gate:
       sys.exit(0)
       PYTHON
 
+container_build:
+  stage: container
+  needs: [build]
+  image:
+    name: gcr.io/kaniko-project/executor:v1.23.2-debug
+    entrypoint: [""]
+  tags:
+    - barkov
+  scripts:
+    - test "$(cat commit-sha.txt)" = "$CI_COMMIT_SHA"
+    - sha256sum -c jar-sha256.txt
+    - mkdir -p reports/container-build
+    - |
+      /kaniko/executor \
+        --context "$PWD" \
+        --dockerfile "$PWD/Dockerfile" \
+        --destination "course-management:p4-${CI_COMMIT_SHORT_SHA}" \
+        --build-arg "APP_COMMIT=$CI_COMMIT_SHA" \
+        --build-arg "APP_VERSION=0.0.1-SNAPSHOT" \
+        --custom-platform=linux/amd64 \
+        --no-push \
+        --tar-path "$PWD/reports/container-build/image.tar"
+    - test -s reports/container-build/image.tar
+    - cp commit-sha.txt jar-sha256.txt reports/container-build/
+    - echo "course-management:p4-${CI_COMMIT_SHORT_SHA}" > reports/container-build/image-tag.txt
+    - sha256sum reports/container-build/image.tar > reports/container-build/image-sha256.txt
+  artifacts:
+    when: ALWAYS
+    expire_in: never
+    paths:
+      - reports/container-build/
+
 container_gate:
   stage: container
   image: python:3.13-alpine
