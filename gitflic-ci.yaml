@@ -9,11 +9,12 @@
   - sbom_check
   - sca_check
   - container
+  - container_scan
+  - container_check
   - publish
 
 variables:
   MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository"
-  CONTAINER_IMAGE: "course-management:p4-${CI_COMMIT_SHORT_SHA}"
 
 gitleaks_scan:
   stage: secrets
@@ -69,10 +70,10 @@ gitleaks_gate:
       try:
           state = (root / "status.txt").read_text().strip()
           print(state)
-          tree_path = root / "gitleaks-tree.json"
-          history_path = root / "gitleaks-history.json"
-          tree = json.loads(tree_path.read_text()) if tree_path.exists() else []
-          history = json.loads(history_path.read_text()) if history_path.exists() else []
+          tree = json.loads((root / "gitleaks-tree.json").read_text())
+          history = json.loads((root / "gitleaks-history.json").read_text())
+          if not isinstance(tree, list) or not isinstance(history, list):
+              raise ValueError("Invalid Gitleaks reports")
           if state == "CLEAN tree=0 history=0" and not tree and not history:
               sys.exit(0)
           if state.startswith("FINDINGS") and (tree or history):
@@ -172,9 +173,11 @@ semgrep_gate:
           report = json.loads(report_path.read_text())
           state = state_path.read_text().strip()
           print(state)
-          if state == "CLEAN" and not report.get("results"):
+          if not isinstance(report.get("results"), list):
+              raise ValueError("Invalid Semgrep report")
+          if state == "CLEAN" and not report["results"]:
               sys.exit(0)
-          if state == "FINDINGS" and report.get("results"):
+          if state == "FINDINGS" and report["results"]:
               print("Semgrep blocked pipeline")
               sys.exit(1)
           sys.exit(2)
@@ -427,6 +430,7 @@ container_build:
   tags:
     - barkov
   scripts:
+    - test -n "$CI_COMMIT_SHA"
     - test "$(cat commit-sha.txt)" = "$CI_COMMIT_SHA"
     - sha256sum -c jar-sha256.txt
     - mkdir -p reports/container-build
@@ -434,7 +438,7 @@ container_build:
       /kaniko/executor \
         --context "$PWD" \
         --dockerfile "$PWD/Dockerfile" \
-        --destination "course-management:p4-${CI_COMMIT_SHORT_SHA}" \
+        --destination "course-management:sha-${CI_COMMIT_SHA}" \
         --build-arg "APP_COMMIT=$CI_COMMIT_SHA" \
         --build-arg "APP_VERSION=0.0.1-SNAPSHOT" \
         --custom-platform=linux/amd64 \
@@ -442,27 +446,224 @@ container_build:
         --tar-path "$PWD/reports/container-build/image.tar"
     - test -s reports/container-build/image.tar
     - cp commit-sha.txt jar-sha256.txt reports/container-build/
-    - echo "course-management:p4-${CI_COMMIT_SHORT_SHA}" > reports/container-build/image-tag.txt
+    - echo "course-management:sha-${CI_COMMIT_SHA}" > reports/container-build/image-tag.txt
     - sha256sum reports/container-build/image.tar > reports/container-build/image-sha256.txt
+    - cat reports/container-build/image-tag.txt
+    - cat reports/container-build/image-sha256.txt
   artifacts:
     when: ALWAYS
     expire_in: never
     paths:
       - reports/container-build/
 
-container_gate:
-  stage: container
-  image: python:3.13-alpine
+container_scan:
+  stage: container_scan
+  needs:
+    - container_build
+  image:
+    name: aquasec/trivy:0.77.0
+    entrypoint: [""]
   tags:
     - barkov
-  needs: []
-  when: always
+  variables:
+    TRIVY_CACHE_DIR: ".trivy-cache"
+  cache:
+    key: trivy-cache
+    paths:
+      - .trivy-cache/
   scripts:
     - mkdir -p reports/container
-    - cp docs/container/trivy-config.json reports/container/
-    - cp docs/container/trivy-image.json reports/container/
-    - cp docs/container/trivy-version.txt reports/container/
-    - python3 ci/check-container-gates.py
+    - echo "NOT_COMPLETED" > reports/container/status.txt
+    - test -n "$CI_COMMIT_SHA"
+    - test "$(cat reports/container-build/commit-sha.txt)" = "$CI_COMMIT_SHA"
+    - sha256sum -c reports/container-build/image-sha256.txt
+    - cp reports/container-build/commit-sha.txt reports/container/
+    - cp reports/container-build/image-sha256.txt reports/container/
+    - cp reports/container-build/image-tag.txt reports/container/
+    - trivy --version
+    - |
+      trivy config \
+        --exit-code 0 \
+        --format json \
+        --output reports/container/trivy-config.json \
+        Dockerfile
+    - |
+      trivy image \
+        --input reports/container-build/image.tar \
+        --scanners vuln \
+        --pkg-types os,library \
+        --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL \
+        --exit-code 0 \
+        --timeout 20m \
+        --format json \
+        --output reports/container/trivy-image.json
+    - trivy --version > reports/container/trivy-version.txt
+    - cat reports/container/trivy-version.txt
+    - |
+      for f in .trivy-cache/db/metadata.json .trivy-cache/java-db/metadata.json; do
+        if [ -f "$f" ]; then
+          name="$(basename "$(dirname "$f")")"
+          cp "$f" "reports/container/trivy-${name}-metadata.json"
+        fi
+      done
+    - test -s reports/container/trivy-config.json
+    - test -s reports/container/trivy-image.json
+    - test -s reports/container/trivy-version.txt
+    - echo "COMPLETED" > reports/container/status.txt
+    - cat reports/container/status.txt
+  artifacts:
+    when: ALWAYS
+    expire_in: never
+    paths:
+      - reports/container/
+
+container_gate:
+  stage: container_check
+  needs:
+    - container_scan
+  image:
+    name: python:3.13-alpine
+    entrypoint: [""]
+  tags:
+    - barkov
+  scripts:
+    - |
+      python3 - <<'PYTHON'
+      import json
+      import os
+      import sys
+      from pathlib import Path
+
+      root = Path("reports/container")
+
+      try:
+          status = (root / "status.txt").read_text().strip()
+          if status != "COMPLETED":
+              raise ValueError("Trivy scan did not complete")
+
+          commit = (root / "commit-sha.txt").read_text().strip()
+          expected = os.environ.get("CI_COMMIT_SHA", "").strip()
+
+          if not expected or commit != expected:
+              raise ValueError("Commit SHA mismatch")
+
+          config = json.loads(
+              (root / "trivy-config.json").read_text()
+          )
+
+          image = json.loads(
+              (root / "trivy-image.json").read_text()
+          )
+
+          config_results = config.get("Results")
+          image_results = image.get("Results")
+
+          if not isinstance(config_results, list) or not config_results:
+              raise ValueError("Missing Dockerfile scan results")
+
+          if not isinstance(image_results, list) or not image_results:
+              raise ValueError("Missing image scan results")
+
+          dockerfile_results = [
+              result for result in config_results
+              if result.get("Type") == "dockerfile"
+          ]
+
+          if not dockerfile_results:
+              raise ValueError("Dockerfile was not scanned")
+
+          os_results = [
+              result for result in image_results
+              if result.get("Class") == "os-pkgs"
+          ]
+
+          java_results = [
+              result for result in image_results
+              if result.get("Class") == "lang-pkgs"
+              and result.get("Type") == "jar"
+          ]
+
+          if not os_results:
+              raise ValueError("OS package scan missing")
+
+          if not java_results:
+              raise ValueError("Java library scan missing")
+
+          config_failures = 0
+          config_successes = 0
+
+          for result in dockerfile_results:
+              summary = result.get("MisconfSummary")
+              if not isinstance(summary, dict):
+                  raise ValueError("Missing Dockerfile scan summary")
+
+              config_failures += int(summary.get("Failures", 0))
+              config_successes += int(summary.get("Successes", 0))
+
+              for finding in result.get("Misconfigurations", []) or []:
+                  print(
+                      "CONFIG:",
+                      finding.get("ID"),
+                      finding.get("Severity"),
+                      finding.get("Title")
+                  )
+
+          if config_successes + config_failures == 0:
+              raise ValueError("No Dockerfile checks recorded")
+
+          counts = {
+              "UNKNOWN": 0,
+              "LOW": 0,
+              "MEDIUM": 0,
+              "HIGH": 0,
+              "CRITICAL": 0,
+          }
+
+          blocking = []
+
+          for result in image_results:
+              for vuln in result.get("Vulnerabilities", []) or []:
+                  severity = vuln.get("Severity", "UNKNOWN")
+                  counts[severity] = counts.get(severity, 0) + 1
+
+                  if severity in ("HIGH", "CRITICAL"):
+                      blocking.append(vuln)
+                      print(
+                          "BLOCKING:",
+                          vuln.get("VulnerabilityID"),
+                          severity,
+                          vuln.get("PkgName"),
+                          vuln.get("InstalledVersion"),
+                          "Fixed:",
+                          vuln.get("FixedVersion") or "not available"
+                      )
+
+          print("Commit SHA:", commit)
+          print("Dockerfile successes:", config_successes)
+          print("Dockerfile failures:", config_failures)
+          print("OS package scan: OK")
+          print("Java library scan: OK")
+
+          for severity, count in counts.items():
+              print(severity + ":", count)
+
+          print("Total vulnerabilities:", sum(counts.values()))
+          print("Blocking vulnerabilities:", len(blocking))
+
+          if config_failures > 0 or blocking:
+              (root / "gate-status.txt").write_text("BLOCKED\n")
+              print("CONTAINER GATE: BLOCKED")
+              sys.exit(1)
+
+          (root / "gate-status.txt").write_text("CLEAN\n")
+          print("CONTAINER GATE: CLEAN")
+          sys.exit(0)
+
+      except Exception as error:
+          (root / "gate-status.txt").write_text("NOT_COMPLETED\n")
+          print("CONTAINER GATE: NOT_COMPLETED:", error)
+          sys.exit(2)
+      PYTHON
   artifacts:
     when: ALWAYS
     expire_in: never
@@ -471,23 +672,20 @@ container_gate:
 
 publish:
   stage: publish
-  image: python:3.13-alpine
-  tags:
-    - barkov
   needs:
     - container_gate
     - gitleaks_gate
     - semgrep_gate
     - dependency_check_gate
-  when: always
+    - sbom_validate
+    - sbom_schema_validate
+  image:
+    name: python:3.13-alpine
+    entrypoint: [""]
+  tags:
+    - barkov
   scripts:
-    - mkdir -p reports/container
-    - cp docs/container/trivy-config.json reports/container/
-    - cp docs/container/trivy-image.json reports/container/
-    - cp docs/container/trivy-version.txt reports/container/
-    - python3 ci/check-container-gates.py
-  artifacts:
-    when: ALWAYS
-    expire_in: never
-    paths:
-      - reports/container/
+    - test "$(cat reports/container/gate-status.txt)" = "CLEAN"
+    - echo "Publication is disabled until all security gates are finalized"
+    - echo "No image was pushed to the registry"
+    - exit 1
